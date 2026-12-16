@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Video en caracteres · ASCII en tiempo real</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="stage" class="stage is-empty">
+
+  <!-- Lienzo donde se dibuja el video como texto + capa de resplandor -->
+  <div id="frame" class="frame">
+    <canvas id="ascii" aria-label="Video representado con caracteres"></canvas>
+    <canvas id="bloom" aria-hidden="true"></canvas>
+  </div>
+
+  <!-- El video real nunca se ve: solo aporta fotogramas y audio -->
+  <video id="video" playsinline preload="auto"></video>
+
+  <!-- Pantalla inicial -->
+  <section id="welcome" class="welcome">
+    <p class="welcome-line">&gt; esperando video<span class="caret" aria-hidden="true"></span></p>
+    <h1>Convierte un video en caracteres</h1>
+    <p>Arrastra un MP4 a esta ventana o elígelo desde tu computadora. Todo se procesa en tu navegador: el archivo no sale de tu equipo.</p>
+    <button id="welcomeLoad" class="primary" type="button">Cargar video MP4</button>
+  </section>
+
+  <div class="drop" aria-hidden="true"><span>Suelta el video para convertirlo</span></div>
+  <p id="status" class="status" role="status"></p>
+
+  <!-- Ajustes -->
+  <aside id="panel" class="panel" hidden aria-label="Ajustes de la animación">
+    <label class="field">
+      <span class="field-head"><span>Tamaño del carácter</span><output id="o-size">11 px</output></span>
+      <input type="range" data-key="size" min="7" max="28" step="1" value="11">
+    </label>
+
+    <label class="field">
+      <span class="field-head"><span>Densidad</span><output id="o-density">55%</output></span>
+      <input type="range" data-key="density" min="0" max="100" step="1" value="55">
+    </label>
+
+    <label class="field">
+      <span class="field-head"><span>Contraste</span><output id="o-contrast">120%</output></span>
+      <input type="range" data-key="contrast" min="60" max="220" step="1" value="120">
+    </label>
+
+    <label class="field">
+      <span class="field-head"><span>Detalle de bordes</span><output id="o-edges">35%</output></span>
+      <input type="range" data-key="edges" min="0" max="100" step="1" value="35">
+    </label>
+
+    <fieldset class="field">
+      <legend>Color</legend>
+      <div class="chips">
+        <label class="chip"><input type="radio" name="color" value="green" checked><span><i style="--c:#2eff78"></i>Verde</span></label>
+        <label class="chip"><input type="radio" name="color" value="white"><span><i style="--c:#e8f4ee"></i>Blanco</span></label>
+        <label class="chip"><input type="radio" name="color" value="cyan"><span><i style="--c:#46e2ff"></i>Cian</span></label>
+        <label class="chip"><input type="radio" name="color" value="amber"><span><i style="--c:#ffb02e"></i>Ámbar</span></label>
+        <label class="chip"><input type="radio" name="color" value="original"><span><i class="spectrum"></i>Original</span></label>
+      </div>
+    </fieldset>
+
+    <label class="field">
+      <span class="field-head"><span>Caracteres</span></span>
+      <select id="charset" data-key="charset">
+        <option value="mixto" selected>Mixto: @ # $ % &amp; 0 1 A B C</option>
+        <option value="numeros">Solo números</option>
+        <option value="letras">Solo letras</option>
+        <option value="simbolos">Solo símbolos</option>
+        <option value="clasico">Clásico (70 niveles)</option>
+      </select>
+    </label>
+
+    <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="glow" data-key="glow" checked><span>Resplandor</span></label>
+      <label class="toggle"><input type="checkbox" id="introToggle" data-key="intro" checked><span>Animación de aparición</span></label>
+    </div>
+
+    <button id="replayIntro" class="ghost" type="button">Repetir animación de aparición</button>
+  </aside>
+
+  <!-- Controles -->
+  <div id="bar" class="bar">
+    <button id="playBtn" class="icon-btn" type="button" data-state="paused" title="Reproducir / pausar (Espacio)" aria-label="Reproducir o pausar" disabled>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>
+    </button>
+    <button id="restartBtn" class="icon-btn" type="button" title="Reiniciar (R)" aria-label="Reiniciar" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.7 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 1.5v7L6.5 5z"/></svg>
+    </button>
+
+    <span id="time" class="time">0:00</span>
+    <input id="seek" class="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posición del video" disabled>
+    <span id="duration" class="time">0:00</span>
+
+    <button id="muteBtn" class="icon-btn" type="button" data-state="on" title="Silenciar (M)" aria-label="Silenciar o activar audio" disabled>
+      <svg class="i-vol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="i-mute" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <input id="volume" class="volume" type="range" min="0" max="100" value="80" step="1" aria-label="Volumen" disabled>
+
+    <button id="settingsBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="panel" title="Ajustes" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <button id="loadBtn" class="icon-btn" type="button" title="Cargar otro video" aria-label="Cargar otro video">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="fsBtn" class="icon-btn" type="button" title="Pantalla completa (F)" aria-label="Pantalla completa">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</main>
+
+<input id="file" type="file" accept="video/mp4,video/*,.mp4,.m4v,.mov,.webm" hidden>
+
+<script src="script.js"></script>
+</body>
+</html>
